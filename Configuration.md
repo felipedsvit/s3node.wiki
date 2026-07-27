@@ -3,7 +3,7 @@
 ## `createServer()` Options
 
 ```js
-import { createServer } from 's3node'
+import { createServer } from '@felipedsvit/s3node'
 
 const server = await createServer({
   dataDir: '/path/to/data',
@@ -45,7 +45,7 @@ credentials: [
 ]
 
 // Using CredentialStore
-import { CredentialStore } from 's3node'
+import { CredentialStore } from '@felipedsvit/s3node'
 const store = new CredentialStore()
 store.add({ accessKeyId: 'admin', secretAccessKey: 'admin-secret' })
 credentials: store
@@ -168,7 +168,7 @@ store.add({ accessKeyId, secretAccessKey })
 For full control, construct storage independently:
 
 ```js
-import { ObjectStore, MetadataStore, BlobStore, S3NodeServer } from 's3node'
+import { ObjectStore, MetadataStore, BlobStore, S3NodeServer } from '@felipedsvit/s3node'
 
 const blobStore = new BlobStore({ dataDir: './data' })
 const metadata = await MetadataStore.open({ dataDir: './data', region: 'us-east-1' })

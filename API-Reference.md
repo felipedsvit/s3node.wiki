@@ -181,12 +181,6 @@ Uploads a single part. Max 10,000 parts per upload. Non-final parts must be at l
 
 Supports `Content-MD5`, `x-amz-content-sha256`, and `x-amz-checksum-*`.
 
-### UploadPartCopy
-
-`PUT /{bucket}/{key}?partNumber=N&uploadId=X` with `x-amz-copy-source`
-
-Copies a part from an existing object.
-
 ### CompleteMultipartUpload
 
 `POST /{bucket}/{key}?uploadId=X`

@@ -3,7 +3,7 @@
 ## Running Tests
 
 ```bash
-# Unit + HTTP integration (153 tests, no network needed)
+# Unit + HTTP integration (250 tests, no network needed)
 npm test
 
 # Watch mode (re-runs on file changes)

@@ -15,7 +15,7 @@ The server recomputes the signature and compares it using `crypto.timingSafeEqua
 ## Credential Store
 
 ```js
-import { CredentialStore, generateCredential } from 's3node'
+import { CredentialStore, generateCredential } from '@felipedsvit/s3node'
 
 // Manual
 const store = new CredentialStore([

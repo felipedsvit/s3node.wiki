@@ -8,7 +8,7 @@
 ## Install
 
 ```bash
-npm install s3node
+npm install @felipedsvit/s3node
 ```
 
 ## CLI Usage
@@ -56,7 +56,7 @@ npx s3node --data-dir ./data --virtual-host-domain localhost
 ### `createServer(options)`
 
 ```js
-import { createServer } from 's3node'
+import { createServer } from '@felipedsvit/s3node'
 
 const server = await createServer({
   dataDir: './my-data',
@@ -88,7 +88,7 @@ const server = await createServer({
 ### `S3NodeServer` class
 
 ```js
-import { S3NodeServer, ObjectStore, CredentialStore } from 's3node'
+import { S3NodeServer, ObjectStore, CredentialStore } from '@felipedsvit/s3node'
 
 const store = await ObjectStore.open({ dataDir: './data' })
 const credentials = new CredentialStore([

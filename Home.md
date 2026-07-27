@@ -12,7 +12,7 @@
 ## Quick Start
 
 ```bash
-npx s3node --data-dir ./data --port 9000
+npx @felipedsvit/s3node --data-dir ./data --port 9000
 ```
 
 A credential pair is generated and printed at startup.
@@ -25,7 +25,7 @@ aws --endpoint-url http://127.0.0.1:9000 s3 cp ./file.bin s3://my-bucket/
 ## In-process
 
 ```js
-import { createServer } from 's3node'
+import { createServer } from '@felipedsvit/s3node'
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3'
 
 const credentials = { accessKeyId: 'AKIDTEST', secretAccessKey: 'test-secret' }
