@@ -1,31 +1,67 @@
 # s3node
 
-S3-compatible object storage server for Node.js.
+**Embeddable, S3-compatible object storage server for Node.js.** Zero runtime dependencies — metadata in `node:sqlite`, hashing in `node:crypto`, HTTP in `node:http`.
 
-## Installation
+## Why s3node?
+
+- **Embeddable.** A real S3 endpoint inside your test or application process. No containers, no Go/Rust binaries — just `npm install`.
+- **Protocol-first.** Compatible with `aws-cli`, `@aws-sdk/client-s3`, `rclone`, `mc`, `s5cmd`, and Terraform's S3 backend.
+- **No dependencies.** Uses only Node.js built-in modules.
+- **Production-capable.** Full SigV4 authentication, multipart uploads, durable write ordering, SSE-C/SSE-S3 encryption, bucket policies, lifecycle rules, CORS, event notifications.
+
+## Quick Start
 
 ```bash
-npm install s3node
+npx s3node --data-dir ./data --port 9000
 ```
 
-## CLI Usage
+A credential pair is generated and printed at startup.
 
 ```bash
-npx s3node --port 9000 --data-dir ./data
+aws --endpoint-url http://127.0.0.1:9000 s3 mb s3://my-bucket
+aws --endpoint-url http://127.0.0.1:9000 s3 cp ./file.bin s3://my-bucket/
 ```
 
-## Programmatic Usage
+## In-process
 
 ```js
-import { createServer } from "s3node";
+import { createServer } from 's3node'
+import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3'
 
-const server = await createServer({
-  dataDir: "./data",
-  credentials: [{ accessKeyId: "...", secretAccessKey: "..." }],
-});
+const credentials = { accessKeyId: 'AKIDTEST', secretAccessKey: 'test-secret' }
+const s3node = await createServer({ dataDir: './tmp-data', credentials: [credentials] })
 
-console.log(server.endpoint);
+const client = new S3Client({
+  endpoint: s3node.endpoint,
+  region: 'us-east-1',
+  forcePathStyle: true,
+  credentials,
+})
+
+await client.send(new PutObjectCommand({ Bucket: 'b', Key: 'k', Body: 'hello' }))
+await s3node.close()
 ```
+
+## Supported API
+
+| Category | Operations |
+|---|---|
+| **Service** | ListBuckets |
+| **Bucket** | CreateBucket, DeleteBucket, HeadBucket, GetBucketLocation, GetBucketVersioning, ListObjectsV2, ListObjects (V1), DeleteObjects |
+| **Object** | PutObject, GetObject, HeadObject, DeleteObject, CopyObject, range reads, conditional headers, response header overrides |
+| **Multipart** | CreateMultipartUpload, UploadPart, CompleteMultipartUpload, AbortMultipartUpload, ListParts, ListMultipartUploads |
+| **Auth** | SigV4 header + presigned URL, all 4 payload modes (literal SHA-256, unsigned, streaming signed, streaming unsigned with trailer) |
+| **Features** | Bucket policies, CORS, server-side encryption (SSE-S3, SSE-C), lifecycle rules, object/bucket tagging, event notifications (webhook), browser POST uploads, versioning |
+
+## Limitations
+
+- **Single node** — no erasure coding, no multi-node replication. Durability is delegated to the filesystem (RAID/ZFS).
+- **No `sendfile`** — Node lacks a zero-copy path. Every read goes kernel → userspace → kernel.
+- **Not implemented** — ACL, Object Lock/WORM, Glacier/tiering, S3 Select, Access Points, Requester Pays, SigV4a, cross-region replication.
+
+## Design Rationale
+
+See [Architecture] and [`docs/plan.md`](https://github.com/felipedsvit/s3node/blob/main/docs/plan.md) for the full analysis — compatibility traps, honest limits, and the reasoning behind every major decision.
 
 ## License
 
