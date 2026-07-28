@@ -20,35 +20,79 @@ createContext() → resolveRoute() → verifyRequest() (SigV4)
 
 ## Module Structure
 
+The source is TypeScript, compiled to `dist/` and published with declaration files.
+
 ```
 src/
-  index.js       — Public API barrel
-  server.js      — S3NodeServer (HTTP lifecycle, auth, routing)
-  router.js      — resolveRoute(): sub-resource dispatch tree
-  http.js        — Context, body parsing, response helpers, ranges, preconditions
-  errors.js      — S3Error with ~45 error codes
-  xml.js         — Custom XML serializer + parser (XXE-safe)
+  index.ts       — Public API barrel
+  server.ts      — S3NodeServer (HTTP lifecycle, auth, routing)
+  router.ts      — resolveRoute(): sub-resource dispatch tree
+  http.ts        — Context, body parsing, response helpers, ranges, preconditions
+  errors.ts      — S3Error with ~45 error codes
+  xml.ts         — Custom XML serializer + parser (XXE-safe)
 
   auth/
-    credentials.js  — CredentialStore + generateCredential()
-    sigv4.js        — Full SigV4 implementation
-    chunked.js      — aws-chunked decoder (Transform stream)
+    credentials.ts  — CredentialStore + generateCredential()
+    sigv4.ts        — Full SigV4 implementation
+    chunked.ts      — aws-chunked decoder (Transform stream)
 
   storage/
-    store.js        — ObjectStore: orchestrates blobs + metadata + encryption
-    metadata.js     — MetadataStore: SQLite schema (5 tables)
-    blobs.js        — BlobStore: content-addressed file storage
+    store.ts        — ObjectStore: facade over the three services below
+    buckets.ts      — BucketService: buckets and their config documents
+    objects.ts      — ObjectService: reads, writes, versioning, ranges, tags
+    multipart.ts    — MultipartService: upload lifecycle
+    context.ts      — StoreContext: the shared dependency bundle
+    types.ts        — Input/result shapes at the service boundary
+    parts.ts        — sliceParts(): the multipart range walk
+    metadata.ts     — MetadataStore: SQLite schema (5 tables)
+    blobs.ts        — BlobStore: content-addressed file storage
 
   features/
-    cors.js         — CORS configuration and header handling
-    encryption.js   — SSE-S3 / SSE-C encryption manager
-    lifecycle.js    — Lifecycle rule engine
-    notifications.js — Webhook event dispatcher
-    policy.js       — Bucket policy evaluation engine
-    postpolicy.js   — Browser POST upload policy verification
-    tagging.js      — Object/bucket tag management
-    formdata.js     — Streaming multipart/form-data parser
+    cors.ts         — CORS configuration and header handling
+    encryption.ts   — SSE-S3 / SSE-C encryption manager
+    lifecycle.ts    — Lifecycle rule engine
+    notifications.ts — Webhook event dispatcher
+    policy.ts       — Bucket policy evaluation engine
+    postpolicy.ts   — Browser POST upload policy verification
+    tagging.ts      — Object/bucket tag management
+    formdata.ts     — Streaming multipart/form-data parser
 ```
+
+## Storage Layer
+
+`ObjectStore` is a facade. The work is split across three services that share one
+dependency bundle:
+
+```
+ObjectStore
+  ├─ BucketService     buckets, per-bucket config documents
+  ├─ ObjectService     put/get/copy/delete, versioning, ranged reads, tags
+  └─ MultipartService  create, upload part, complete, abort
+```
+
+Each service takes a `StoreContext` — `metadata`, `blobs`, `encryption`, plus the
+size and concurrency limits — already constructed. Nothing is nullable and nothing
+is looked up lazily, so the services carry no null checks over their collaborators.
+
+`ObjectStore.open({ dataDir })` builds the context from a directory. Passing your
+own lets you substitute a collaborator:
+
+```ts
+import { ObjectStore, BlobStore, MetadataStore, EncryptionManager } from '@felipedsvit/s3node'
+
+const store = new ObjectStore({
+  metadata: new MetadataStore(':memory:'),
+  blobs,
+  encryption: new EncryptionManager(masterKey),
+  region: 'us-east-1',
+  minPartSize: 5 * 1024 * 1024,
+  maxObjectSize: 5 * 1024 ** 4,
+  maxConcurrentUploads: 1000,
+})
+```
+
+The three services are also reachable directly as `store.buckets`, `store.objects`
+and `store.multipart`.
 
 ## Key Design Decisions
 
@@ -95,6 +139,8 @@ A crash between steps 5–6–7 leaves an orphan blob (harmless, garbage-collect
 ### 5. Multipart Manifests
 
 `CompleteMultipartUpload` writes a **manifest** (list of part blobIds) instead of concatenating data. This makes `Complete` cheap and preserves efficient range reads. Range reads iterate over the manifest, streaming from each part as needed.
+
+`sliceParts()` performs that walk — clipping the parts that straddle the range edges — and is shared by the plaintext and the encrypted reader, so the two cannot drift apart.
 
 ### 6. XXE-Safe XML
 

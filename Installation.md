@@ -11,6 +11,9 @@
 npm install @felipedsvit/s3node
 ```
 
+The package ships compiled JavaScript plus TypeScript declaration files, so it
+works from either language with no `@types` package.
+
 ## CLI Usage
 
 ```bash
@@ -86,6 +89,10 @@ const server = await createServer({
 | `logger` | `object` | `null` | `{ error(entry) }` logger |
 
 ### `S3NodeServer` class
+
+`ObjectStore.open()` is the factory: it creates the data directory, opens SQLite
+and loads (or generates) the SSE-S3 master key. Prefer it over calling the
+constructor, which expects an already-resolved `StoreContext`.
 
 ```js
 import { S3NodeServer, ObjectStore, CredentialStore } from '@felipedsvit/s3node'

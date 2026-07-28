@@ -1,9 +1,25 @@
 # Development
 
+## Building
+
+The source is TypeScript. The tests run against the compiled output in `dist/`,
+so a build has to happen first — `pretest` does it for you.
+
+```bash
+npm run build       # tsc -> dist/
+npm run build:watch # rebuild on change
+npm run typecheck   # tsc --noEmit, no output written
+npm run clean       # rm -rf dist
+```
+
+> Node cannot resolve a `.js` import specifier to a `.ts` file. Running the test
+> files straight off `src/` with `--experimental-strip-types` therefore fails at
+> module resolution — build first and run `dist/`.
+
 ## Running Tests
 
 ```bash
-# Unit + HTTP integration (250 tests, no network needed)
+# Unit + HTTP integration (260 tests, no network needed). Builds first.
 npm test
 
 # Watch mode (re-runs on file changes)
@@ -28,6 +44,7 @@ npm run test:interop
 | `test/versioning.test.js` | Integration | Enable/suspend, versions, delete markers, pagination |
 | `test/util.test.js` | Unit | CRC32/C, byte ordering, HashingStream, multipart ETag, range parsing |
 | `test/xml.test.js` | Unit | Serialization, parsing, XXE rejection |
+| `test/router.test.js` | Unit | Sub-resource dispatch, resource ARNs, self-authenticating routes |
 
 ### Test Helpers
 
@@ -85,32 +102,44 @@ Common mismatches:
 Run tests with coverage:
 
 ```bash
-node --experimental-test-coverage --test test/*.test.js
+npm run build && node --experimental-test-coverage --test test/*.test.js
 ```
+
+Coverage is reported against `dist/`, since that is what the tests import.
 
 ## Project Structure
 
 ```
 s3node/
-  src/              — Source code
-    index.js        — Public API
-    server.js       — HTTP server
-    router.js       — Request routing
-    http.js         — HTTP utilities
-    errors.js       — S3 error codes
-    xml.js          — XML serializer/parser
+  src/              — TypeScript source
+    index.ts        — Public API
+    server.ts       — HTTP server
+    router.ts       — Request routing
+    http.ts         — HTTP utilities
+    errors.ts       — S3 error codes
+    xml.ts          — XML serializer/parser
     auth/           — SigV4, credentials, chunked encoding
-    storage/        — ObjectStore, BlobStore, MetadataStore
+    storage/        — ObjectStore facade + Bucket/Object/Multipart services
     features/       — CORS, encryption, lifecycle, notifications, policies, tagging, POST
     handlers/       — Request handlers
     util/           — CRC, hashing, byte ordering
-  test/             — Tests
+  dist/             — Compiled output (generated; what tests and consumers load)
+  test/             — Tests, plain JavaScript, importing from dist/
     helpers/        — Test utilities
     interop/        — AWS SDK interop
   bin/              — CLI entry point
   docs/             — Documentation
+  tsconfig.json     — strict, NodeNext, ES2022
 ```
 
 ## Linting & Formatting
 
-The project uses standard Node.js conventions. No external linter or formatter is required by the test suite.
+The project uses standard Node.js conventions. No external linter or formatter is
+required by the test suite — `npm run typecheck` is the gate.
+
+`tsconfig.json` runs `strict` with `noImplicitOverride`. New code should avoid
+`as unknown as`: the only casts left in the tree are the SQLite row mapping in
+`storage/metadata.ts`, where the driver returns untyped rows. Everywhere else,
+declare the minimal interface the consumer actually needs — see
+`LifecycleTarget` in `features/lifecycle.ts` or `NotificationConfigSource` in
+`features/notifications.ts`.

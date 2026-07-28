@@ -1,12 +1,13 @@
 # s3node
 
-**Embeddable, S3-compatible object storage server for Node.js.** Zero runtime dependencies — metadata in `node:sqlite`, hashing in `node:crypto`, HTTP in `node:http`.
+**Embeddable, S3-compatible object storage server for Node.js.** Zero runtime dependencies — metadata in `node:sqlite`, hashing in `node:crypto`, HTTP in `node:http`. Written in TypeScript; declaration files ship with the package.
 
 ## Why s3node?
 
 - **Embeddable.** A real S3 endpoint inside your test or application process. No containers, no Go/Rust binaries — just `npm install`.
 - **Protocol-first.** Compatible with `aws-cli`, `@aws-sdk/client-s3`, `rclone`, `mc`, `s5cmd`, and Terraform's S3 backend.
 - **No dependencies.** Uses only Node.js built-in modules.
+- **Typed.** TypeScript source under `strict`, with `.d.ts` files published alongside the compiled output.
 - **Production-capable.** Full SigV4 authentication, multipart uploads, durable write ordering, SSE-C/SSE-S3 encryption, bucket policies, lifecycle rules, CORS, event notifications.
 
 ## Quick Start
