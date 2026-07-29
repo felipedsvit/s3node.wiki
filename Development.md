@@ -19,7 +19,7 @@ npm run clean       # rm -rf dist
 ## Running Tests
 
 ```bash
-# Unit + HTTP integration (260 tests, no network needed). Builds first.
+# Unit + HTTP integration (301 tests, no network needed). Builds first.
 npm test
 
 # Watch mode (re-runs on file changes)
@@ -45,6 +45,10 @@ npm run test:interop
 | `test/util.test.js` | Unit | CRC32/C, byte ordering, HashingStream, multipart ETag, range parsing |
 | `test/xml.test.js` | Unit | Serialization, parsing, XXE rejection |
 | `test/router.test.js` | Unit | Sub-resource dispatch, resource ARNs, self-authenticating routes |
+| `test/upload-part-copy.test.js` | Integration | UploadPartCopy, ranges, mixed copied/uploaded parts |
+| `test/object-lock.test.js` | Unit + Integration | Retention precedence, legal holds, governance bypass |
+| `test/console.test.js` | Integration | Console auth, CSP, bucket/object API |
+| `test/cluster.test.js` | Integration | Spawns a real multi-worker process and shares state across it |
 
 ### Test Helpers
 
@@ -64,6 +68,8 @@ npm run test:interop
 - MultipartUpload via `@aws-sdk/lib-storage` (12 MiB in 5 MiB parts)
 - Cross-part range reads
 - Presigned GET/PUT URLs
+- UploadPartCopy across ranges of another object
+- Object Lock retention, legal holds and the governance bypass
 - SDK typed errors (NoSuchKey, NoSuchBucket)
 - DeleteObjects, DeleteBucket
 
@@ -120,6 +126,8 @@ s3node/
     xml.ts          — XML serializer/parser
     auth/           — SigV4, credentials, chunked encoding
     storage/        — ObjectStore facade + Bucket/Object/Multipart services
+    cluster.ts      — Multi-core supervision
+    console/        — Admin console (separate listener)
     features/       — CORS, encryption, lifecycle, notifications, policies, tagging, POST
     handlers/       — Request handlers
     util/           — CRC, hashing, byte ordering

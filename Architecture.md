@@ -150,6 +150,43 @@ A custom recursive-descent parser rejects DOCTYPE, CDATA, and entity declaration
 
 Only built-in modules: `node:http`, `node:sqlite`, `node:crypto`, `node:stream`, `node:fs`, `node:path`. CRC32/CRC32C are implemented in-tree with lookup tables.
 
+## Cluster Mode
+
+Workers are independent servers, not request handlers behind a dispatcher. Each
+binds the same port with `SO_REUSEPORT`, so the kernel load-balances and no
+primary sits in the data path.
+
+The issue that requested this listed three ways to handle metadata contention:
+an RPC layer to a single metadata worker, a writer lease over WAL, or swapping
+SQLite for a lock-free engine. The choice here is the second, and it needed
+almost no code: SQLite already ran in WAL with `busy_timeout`, which lets readers
+proceed while one writer commits and makes a blocked writer wait rather than
+fail. Crucially it keeps `MetadataStore` synchronous — RPC would have forced
+every metadata call to become async, and a different engine would have cost the
+zero-dependency guarantee.
+
+**The honest limit:** writes serialise across the whole cluster. Workers scale
+request handling, hashing and encryption; they do not scale the metadata write
+rate.
+
+Worker 1 additionally owns the lifecycle sweep and the console, since neither
+tolerates being run by every worker at once. A replacement worker inherits the
+slot number of the one it replaced, so that ownership is never lost.
+
+## Object Lock
+
+Retention and legal holds live on the object row, so they are per *version* —
+which is why a versioned bucket is required. The precedence, in order:
+
+1. a **legal hold** blocks deletion unconditionally
+2. **COMPLIANCE** blocks until the retain-until date, with no override
+3. **GOVERNANCE** blocks, but yields to `x-amz-bypass-governance-retention`
+
+Locks guard the destruction of a version. Writing a delete marker over a locked
+object stays legal, because it hides the object without losing the bytes. The
+same guard applies to deletes in an unversioned bucket, where a `DELETE` really
+does destroy the only copy.
+
 ## SigV4
 
 Signing key derivation chain:

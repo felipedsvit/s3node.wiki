@@ -50,15 +50,16 @@ await s3node.close()
 | **Service** | ListBuckets |
 | **Bucket** | CreateBucket, DeleteBucket, HeadBucket, GetBucketLocation, GetBucketVersioning, ListObjectsV2, ListObjects (V1), DeleteObjects |
 | **Object** | PutObject, GetObject, HeadObject, DeleteObject, CopyObject, range reads, conditional headers, response header overrides |
-| **Multipart** | CreateMultipartUpload, UploadPart, CompleteMultipartUpload, AbortMultipartUpload, ListParts, ListMultipartUploads |
+| **Multipart** | CreateMultipartUpload, UploadPart, UploadPartCopy, CompleteMultipartUpload, AbortMultipartUpload, ListParts, ListMultipartUploads |
 | **Auth** | SigV4 header + presigned URL, all 4 payload modes (literal SHA-256, unsigned, streaming signed, streaming unsigned with trailer) |
-| **Features** | Bucket policies, CORS, server-side encryption (SSE-S3, SSE-C), lifecycle rules, object/bucket tagging, event notifications (webhook), browser POST uploads, versioning |
+| **Features** | Bucket policies, CORS, server-side encryption (SSE-S3, SSE-C), lifecycle rules, object/bucket tagging, event notifications (webhook), browser POST uploads, versioning, Object Lock (WORM) |
+| **Operations** | Cluster mode across cores (SO_REUSEPORT), optional admin console |
 
 ## Limitations
 
-- **Single node** — no erasure coding, no multi-node replication. Durability is delegated to the filesystem (RAID/ZFS).
+- **Single node** — no erasure coding, no multi-node replication. Durability is delegated to the filesystem (RAID/ZFS). Cluster mode scales across cores on one machine, not across machines; metadata writes serialise cluster-wide.
 - **No `sendfile`** — Node lacks a zero-copy path. Every read goes kernel → userspace → kernel.
-- **Not implemented** — ACL, Object Lock/WORM, Glacier/tiering, S3 Select, Access Points, Requester Pays, SigV4a, cross-region replication.
+- **Not implemented** — ACL, Glacier/tiering, S3 Select, Access Points, Requester Pays, SigV4a, cross-region replication.
 
 ## Design Rationale
 
