@@ -117,7 +117,7 @@ The `canonicalRequest` and `stringToSign` fields are the server's computed value
 
 ## CLI Flags
 
-See [Installation] for the full CLI reference.
+See [[Installation]] for the full CLI reference.
 
 ### Environment Variables
 

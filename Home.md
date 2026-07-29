@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/felipedsvit/s3node/main/assets/logo.png" alt="s3node" width="96">
+
 # s3node
 
 **Embeddable, S3-compatible object storage server for Node.js.** Zero runtime dependencies — metadata in `node:sqlite`, hashing in `node:crypto`, HTTP in `node:http`. Written in TypeScript; declaration files ship with the package.
@@ -63,7 +65,7 @@ await s3node.close()
 
 ## Design Rationale
 
-See [Architecture] and [`docs/plan.md`](https://github.com/felipedsvit/s3node/blob/main/docs/plan.md) for the full analysis — compatibility traps, honest limits, and the reasoning behind every major decision.
+See [[Architecture]] and [`docs/plan.md`](https://github.com/felipedsvit/s3node/blob/main/docs/plan.md) for the full analysis — compatibility traps, honest limits, and the reasoning behind every major decision.
 
 ## License
 
