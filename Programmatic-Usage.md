@@ -48,6 +48,23 @@ await server.close()
 | `logger` | `{ error: (entry) => void } \| null` | `null` | Error logger |
 | `reusePort` | `boolean` | `false` | `SO_REUSEPORT` support |
 
+## Backup and restore
+
+```js
+import { createBackup, verifyBackup, restoreBackup } from '@felipedsvit/s3node'
+
+const manifest = await createBackup('./data', '/backups/s3node-2026-08-16')
+console.log(manifest.schemaVersion, manifest.blobCount)
+
+await verifyBackup('/backups/s3node-2026-08-16')
+await restoreBackup('/backups/s3node-2026-08-16', './restored-data')
+```
+
+The result includes a SHA-256 manifest and can only be restored into a new
+directory. `BackupManifest` is exported for TypeScript consumers. Large online
+backups hold a SQLite write lock while referenced blobs are copied; schedule a
+maintenance window for production-sized datasets.
+
 ## Use in a test suite
 
 ```js
@@ -131,6 +148,9 @@ const result = await gc.collect()
 console.log(result)
 // { scanned: 100, referenced: 95, orphaned: 5, deleted: 5 }
 ```
+
+Use `server.runGarbageCollection()` when the server's Prometheus registry should
+record the run, duration, result, and latest counts.
 
 Blob writes are journaled before their files become visible, so `collect()` is safe to run while the server is accepting writes. A crashed write remains protected by its pending journal row. To reclaim reservations older than a known-safe window, use `gc.collect({ stalePendingBlobAgeMs: 24 * 3600_000 })`; never choose a window shorter than the longest valid write.
 

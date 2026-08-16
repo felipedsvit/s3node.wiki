@@ -65,3 +65,16 @@ s3node --data-dir ./data --quiet
 s3node --data-dir ./data --max-concurrent-writes 32 --rate-limit 500 \
   --rate-limit-burst 1000 --request-timeout-ms 120000
 ```
+
+## Backup utility
+
+The package also installs `s3node-backup`:
+
+```sh
+s3node-backup backup --source ./data --destination /backups/s3node-2026-08-16
+s3node-backup verify --source /backups/s3node-2026-08-16
+s3node-backup restore --source /backups/s3node-2026-08-16 --destination ./restored-data
+```
+
+Destinations must not already exist. See [Production Operations](Production-Operations)
+for consistency guarantees, maintenance-window guidance, and the restore drill.

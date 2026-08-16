@@ -49,7 +49,7 @@ On read, the data key is unwrapped and used to decrypt.
 
 Both modes use AES-256-CTR (counter mode) for object data. CTR mode was chosen because it supports arbitrary byte-range reads — you can seek to any position without re-processing from the beginning.
 
-**Trade-off**: CTR provides no integrity authentication. See SECURITY.md for the full security boundary.
+**Trade-off**: CTR provides no integrity authentication. See [SECURITY.md](https://github.com/felipedsvit/s3node/blob/main/SECURITY.md) for the full security boundary.
 
 ### Multipart encryption
 
@@ -63,3 +63,11 @@ SSE-C responses include:
 
 SSE-S3 responses include:
 - `x-amz-server-side-encryption: AES256`
+
+## Authenticated-content roadmap
+
+Version 0.1.10 does not change the on-disk cipher format. Existing encrypted
+objects remain AES-256-CTR objects and require a trusted backend or independent
+client-side validation. The proposed successor uses authenticated fixed-size
+chunks so a Range read verifies every covering chunk before returning plaintext.
+See [Authenticated Content Encryption Design](Authenticated-Content-Encryption-Design).

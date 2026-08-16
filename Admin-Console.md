@@ -56,7 +56,7 @@ curl -u AKIDTEST:test-secret http://127.0.0.1:9001/api/info
 ```
 
 ```json
-{"region":"us-east-1","version":"0.1.6","buckets":3,"objects":42,"bytes":1048576}
+{"region":"us-east-1","version":"0.1.10","buckets":3,"objects":42,"bytes":1048576}
 ```
 
 ```sh
@@ -76,3 +76,15 @@ curl -u AKIDTEST:test-secret 'http://127.0.0.1:9001/api/objects?bucket=my-bucket
 ```json
 {"objects":[{"key":"photos/sunset.jpg","size":204800,"etag":"\"abc123\"","lastModified":"2025-01-15T10:31:00.000Z"}],"truncated":false}
 ```
+
+## Operational metrics
+
+`GET /metrics` refreshes storage gauges at scrape time and exposes HTTP traffic,
+notification queue state, SQLite WAL size, filesystem capacity, process starts,
+garbage collection results, and request latency. The endpoint is unauthenticated,
+so keep it on a trusted monitoring network.
+
+In CLI cluster mode the endpoint belongs to worker 1. HTTP totals and latency
+are process-local; storage, queue, WAL, and filesystem gauges still describe the
+shared data directory. See [Production Operations](Production-Operations) for
+metric names and starter alerts.

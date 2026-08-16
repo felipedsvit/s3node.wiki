@@ -24,5 +24,8 @@
 
 - [Repository](https://github.com/felipedsvit/s3node)
 - [npm package](https://www.npmjs.com/package/@felipedsvit/s3node)
-- [v0.1.9 release](https://github.com/felipedsvit/s3node/releases/tag/v0.1.9)
+- [Production operations](Production-Operations)
+- [Authenticated content design](Authenticated-Content-Encryption-Design)
+- [Phase 2 readiness](Phase-2-Production-Readiness)
+- [v0.1.10 notes](Releases#0110---2026-08-16)
 - [Security policy](https://github.com/felipedsvit/s3node/blob/main/SECURITY.md)

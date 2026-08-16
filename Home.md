@@ -85,14 +85,14 @@ await s3node.close()
 
 `--access-key` and `--secret-key` must be given together.
 
-## Upgrading to v0.1.9
+## Upgrading to v0.1.10
 
 - Node.js 22.13.0 or newer is required.
-- Metadata is migrated transactionally to schema v6 on first open. Back up `metadata.sqlite` and `master.key` together before upgrading; downgrading an opened data directory is not supported.
-- Private, loopback, and link-local notification endpoints are rejected by default. Enable them only on trusted networks with `allowPrivateNotificationEndpoints` or `--allow-private-notification-endpoints`.
-- The CLI now applies bounded write concurrency, rate limits, request timeouts, and graceful shutdown defaults. See [Configuration](Configuration) for overrides.
+- The metadata schema remains at v6. Use `s3node-backup` to capture SQLite, `master.key`, active multipart state, and referenced blobs together before upgrading.
+- The admin console exposes new operational metrics. In CLI cluster mode, HTTP counters remain local to worker 1.
+- Existing SSE-C/SSE-S3 data remains AES-256-CTR and retains the documented integrity boundary.
 
-See the [v0.1.9 changelog](Releases#019---2026-08-16) for the complete release summary.
+See the [v0.1.10 changelog](Releases#0110---2026-08-16) for the complete release summary.
 
 ## Examples
 
@@ -121,6 +121,9 @@ s3node --data-dir ./data --access-key AKIDTEST --secret-key test-secret
 | [Architecture](Architecture) | Design decisions, how it works |
 | [Features](Advanced-Features) | Lifecycle, notifications, Object Lock, CORS, policies, tagging |
 | [Cluster Mode](Cluster-Mode) | Multi-worker with SO_REUSEPORT |
+| [Production Operations](Production-Operations) | Secure deployment, backup/restore, soak, client matrix, metrics |
+| [Authenticated Content Encryption Design](Authenticated-Content-Encryption-Design) | Proposed authenticated format and HA recommendation |
+| [Phase 2 Production Readiness](Phase-2-Production-Readiness) | Evidence, findings, verdict, and remaining risks |
 | [Testing](Development) | Running tests, interop suite, coverage |
 | [Limits](Limits) | Known limits, comparisons with MinIO and LocalStack |
 
