@@ -3,17 +3,26 @@
 ### s3node
 
 - [[Home]]
+- [[Getting Started]]
 - [[Installation]]
+- [[CLI Reference]]
+- [[Programmatic Usage]]
 - [[Configuration]]
 - [[Authentication]]
 - [[API-Reference]]
+- [[Admin Console]]
 - [[Storage]]
+- [[Encryption]]
 - [[Advanced-Features]]
 - [[Architecture]]
+- [[Cluster Mode]]
+- [[Limits]]
 - [[Development]]
+- [[Releases]]
 
 ---
 
 - [Repository](https://github.com/felipedsvit/s3node)
 - [npm package](https://www.npmjs.com/package/@felipedsvit/s3node)
-- [Design notes](https://github.com/felipedsvit/s3node/blob/main/docs/plan.md)
+- [v0.1.9 release](https://github.com/felipedsvit/s3node/releases/tag/v0.1.9)
+- [Security policy](https://github.com/felipedsvit/s3node/blob/main/SECURITY.md)

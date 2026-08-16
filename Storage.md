@@ -1,150 +1,122 @@
 # Storage
 
-s3node uses a layered storage architecture that separates blobs (raw bytes) from metadata (SQLite) and provides configurable encryption and lifecycle management.
-
-## Architecture
+## On-disk layout
 
 ```
-ObjectStore          — Orchestrator: coordinates blob + metadata + encryption
-  ├── BlobStore      — Filesystem: content-addressed blob files
-  ├── MetadataStore  — SQLite: buckets, objects, uploads, config
-  └── EncryptionManager — SSE-S3 / SSE-C key management
+<dataDir>/
+  data/                  Object blobs (2-level hex fanout)
+    <xx>/<yy>/<blobId>   blobId = 32 hex chars from random UUID
+                           xx = blobId[0..2], yy = blobId[2..4]
+    <xx>/<yy>/.<id>.tmp-*  Co-located staging files for atomic rename
+  tmp/                   Reserved for compatibility
+  metadata.sqlite        SQLite database (WAL mode)
+  master.key             SSE-S3 master key (base64, 32 bytes, mode 0600)
 ```
 
-## BlobStore — Content-Addressed Files
+## SQLite schema (version 6)
 
-### Layout
+Opening an older data directory runs all required schema migrations inside one
+transaction. Before upgrading, back up `metadata.sqlite` and `master.key`
+together. Downgrading a data directory after it has been opened by v0.1.9 is not
+supported, and databases created by a newer schema are rejected at startup.
 
-```
-{dataDir}/
-  data/
-    aa/
-      bb/
-        blob-uuid    — actual object data
-    ...
-  tmp/
-    temp-uuid         — in-progress uploads (same filesystem for atomic rename)
-```
+### `buckets` table
+- `name` (TEXT PRIMARY KEY)
+- `created_at` (INTEGER, Unix milliseconds)
+- `region` (TEXT)
 
-Two-level fanout (`data/<first2>/<second2>/`) keeps directory sizes manageable (max ~65k entries per leaf directory with 256×256 fanout).
+### `bucket_config` table
+- `bucket` (TEXT)
+- `name` (TEXT) — config type: versioning, policy, cors, lifecycle, tagging, notification, quota, object-lock
+- `value` (TEXT) — JSON value
 
-### Blob Naming
+### `objects` table
+- `bucket` (TEXT)
+- `key` (BLOB) — stored as UTF-8 bytes for correct byte ordering
+- `version_id` (TEXT)
+- `sequence` (INTEGER)
+- `is_latest` (INTEGER)
+- `is_delete_marker` (INTEGER)
+- `size` (INTEGER)
+- `etag` (TEXT)
+- `content_type` (TEXT)
+- `last_modified` (INTEGER, Unix milliseconds)
+- `blob_id` (TEXT)
+- `parts` (TEXT) — JSON, for multipart objects
+- `metadata` (TEXT) — JSON, user metadata
+- `checksums` (TEXT) — JSON, algorithm -> base64 digest
+- `tags` (TEXT) — JSON, key-value pairs
+- `encryption` (TEXT) — JSON, SSE-C/SSE-S3 params
+- `retention_mode` (TEXT)
+- `retain_until` (INTEGER, Unix milliseconds)
+- `legal_hold` (INTEGER boolean)
 
-Blob file names are **UUIDs**, completely decoupled from the object key. This eliminates by construction:
-- Path traversal via `../` in keys
-- Case-folding issues on case-insensitive filesystems
-- 255-byte component limits
-- Windows reserved names
+### `uploads` table
+- `upload_id` (TEXT PRIMARY KEY)
+- `bucket` (TEXT)
+- `key` (BLOB)
+- `initiated_at` (INTEGER, Unix milliseconds)
+- `content_type` (TEXT)
+- `metadata` (TEXT) — JSON
+- `tags` (TEXT) — JSON
+- `encryption` (TEXT) — JSON
+- `retention_mode` (TEXT)
+- `retain_until` (INTEGER, Unix milliseconds)
+- `legal_hold` (INTEGER boolean)
 
-### Write Path
+### `upload_parts` table
+- `upload_id` (TEXT)
+- `part_number` (INTEGER)
+- `size` (INTEGER)
+- `etag` (TEXT)
+- `blob_id` (TEXT)
+- `uploaded_at` (INTEGER, Unix milliseconds)
 
-```
-1. Stream request body → tmp/<uuid> (via HashingStream for MD5/SHA256/CRC)
-2. Validate Content-MD5, x-amz-content-sha256, checksum trailers
-3. fsync the temp file
-4. rename(tmp/<uuid>, data/aa/bb/<blob-uuid>)
-5. fsync the parent directory (data/aa/bb/)
-6. Commit metadata row
-```
+### `notification_queue` table
+- `id` (INTEGER PRIMARY KEY)
+- `bucket` (TEXT)
+- `target_id` (TEXT)
+- `endpoint` (TEXT)
+- `payload` (TEXT)
+- `attempts` (INTEGER)
+- `next_attempt_at` (INTEGER, Unix milliseconds)
+- `status` (TEXT)
+- `claimed_at` (INTEGER, Unix milliseconds; nullable delivery lease)
+- `created_at` (INTEGER, Unix milliseconds)
 
-A crash between steps 4–5–6 leaves an orphan blob. This is safe — garbage collection sweeps orphans. The reverse order (metadata before blob) would produce metadata pointing at missing data, which is **not** safe.
+### `pending_blobs` table
+- `blob_id` (TEXT PRIMARY KEY)
+- `created_at` (INTEGER, Unix milliseconds)
 
-### Read Path
+This journal protects a blob between its filesystem publication and metadata commit, so online garbage collection cannot delete an in-progress write.
 
-```js
-// Full object
-const stream = blobStore.createReadStream(blobId)
+### `metadata_sequence` table
+- `id` (INTEGER PRIMARY KEY, fixed at 1)
+- `value` (INTEGER)
 
-// Range (seeks within the blob)
-const stream = blobStore.createRangeStream(blobId, { start, end })
+The database-wide counter gives versions a unique ordering across cluster workers.
 
-// Multipart manifest (virtual concatenation across parts)
-const stream = blobStore.createRangeStream(manifest, { start, end })
-```
+## Design decisions
 
-## MetadataStore — SQLite
+### Blob names are decoupled from object keys
 
-Tables:
+Object keys may contain `../` or other path-traversal patterns. By using UUID-based blob IDs, path traversal is prevented by construction, along with case-folding and name-length issues of key-as-path layouts.
 
-| Table | Purpose |
-|---|---|
-| `buckets` | Bucket names, creation date |
-| `bucket_config` | Keyed config blobs (versioning, policy, CORS, lifecycle, tagging, notification) |
-| `objects` | Object metadata: key (BLOB), size, ETag, content-type, user metadata, checksums, encryption info, version info |
-| `uploads` | In-progress multipart uploads |
-| `upload_parts` | Individual part metadata for each upload |
+### Keys stored as BLOB (not TEXT)
 
-### Key Ordering
+SQLite orders TEXT by collation, but JavaScript string comparison uses UTF-16 code units. By storing keys as BLOB, SQLite orders by UTF-8 bytes, which matches byte-for-byte comparison.
 
-Keys are stored as `BLOB` (not `TEXT`) so SQLite orders them by UTF-8 byte comparison. JavaScript string comparison uses UTF-16 code units, which disagrees with UTF-8 on surrogate pairs (emoji, extended CJK). Storing as `BLOB` delegates ordering to `memcmp`, matching S3's byte-order contract.
+### Atomic write path
 
-### Listing Queries
+The write path is ordered so a crash can only leave an orphan blob, never metadata pointing at missing data:
 
-`ListObjectsV2` with a prefix is an ordered range scan:
+1. Reserve the blob ID in `pending_blobs`
+2. Stream to a hidden temp file beside its final fanout path
+3. `fsync` the temp file
+4. `rename` to final location in `data/<xx>/<yy>/`
+5. `fsync` the parent directory
+6. Commit the metadata row and clear the pending reservation in one SQLite transaction
 
-```sql
-SELECT * FROM objects
-WHERE bucket = ?
-  AND key >= ?
-  AND key < ?
-ORDER BY key
-LIMIT ?
-```
+### SQLite WAL mode
 
-SQLite's B-tree index makes this `O(log n + k)` — a filesystem `readdir` over the full bucket would be `O(n)` and unordered.
-
-## Multipart Storage
-
-Each upload part is stored as its own blob. `CompleteMultipartUpload` writes a **manifest** — a list of `(blobId, offset, length)` entries — instead of concatenating data. This means:
-
-- `Complete` is cheap: just a metadata write
-- Range reads across part boundaries stream from multiple files sequentially
-- No data is rewritten during completion
-- Part re-uploads by `partNumber` (last-write-wins) are handled at manifest creation time
-- Aborted uploads leave orphan blobs (garbage collected)
-
-## ETags
-
-- **Simple PUT**: `"<md5-hex>"` — MD5 of the entire object content
-- **Multipart**: `"<md5-of-concatenated-part-md5s>-<part-count>"`
-
-`rclone` and `aws s3 sync` validate ETags to determine if a file changed. An incorrect ETag causes infinite sync loops or silent data misidentification.
-
-## Object Metadata
-
-Every object stores:
-- Content-Type, Content-Disposition, Content-Encoding, Content-Language, Cache-Control
-- Content-MD5 (MD5 hex)
-- ETag
-- Size (bytes)
-- Last-Modified timestamp
-- User metadata (`x-amz-meta-*`)
-- Storage class (always `STANDARD`)
-- Checksums (CRC32, CRC32C, SHA1, SHA256 — stored when provided by the client)
-- Encryption metadata (algorithm, key MD5 for SSE-C, wrapped key for SSE-S3)
-- Version ID and delete marker status
-
-## Versioning
-
-When versioning is enabled:
-- Every object write creates a new version with a unique `versionId`
-- `DELETE` creates a delete marker (does not remove data)
-- `DELETE ?versionId=<id>` permanently deletes a specific version
-- `DELETE` on a delete marker removes it (restoring the previous version)
-- `ListObjectsV2` hides delete markers and non-current versions
-- `ListObjectVersions` shows all versions and delete markers
-- Suspended versioning reuses the `null` version ID for subsequent writes
-
-## Garbage Collection
-
-Orphan blobs can arise from:
-- Crash during write
-- Overwrites (old blob remains)
-- Deletes (blob removed)
-- Multipart aborts (part blobs remain)
-
-Blob reclamation happens eagerly on overwrite and delete. Multipart abort blobs are cleaned up immediately on abort or via lifecycle rules.
-
-## Encryption
-
-See [Advanced Features](Advanced-Features#encryption) for SSE-S3 and SSE-C.
+Write-Ahead Logging allows concurrent readers while one writer commits. A `busy_timeout` of 5 seconds makes blocked writers wait instead of failing immediately. Metadata uses `synchronous=FULL`; schema upgrades run in a single immediate transaction and reject databases created by a newer schema version.
