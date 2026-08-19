@@ -4,6 +4,12 @@ All notable changes to s3node are documented here. The project follows semantic 
 
 ## Unreleased
 
+## 0.1.11 - 2026-08-19
+
+- Harden SigV4 payload, scope, date, expiry, trailer, and strict numeric validation.
+- Fix policy principal matching, pagination and range edge cases, multipart completion, and blob retirement/GC races.
+- Add console CSRF protection, safer backup symlink handling, startup cleanup, and expanded interoperability, soak, and fault-injection coverage.
+
 ### 0.1.10 maintenance hardening (2026-08-19)
 
 - Enforce literal SigV4 payload hashes on buffered XML/JSON operations, credential region/date scopes on header and POST-policy authentication, strict signed trailers, and exact numeric syntax.
@@ -64,5 +70,6 @@ All notable changes to s3node are documented here. The project follows semantic 
 - Refresh the README, security policy, architecture, CLI, configuration, storage, testing, and operational documentation.
 
 [0.1.10]: https://github.com/felipedsvit/s3node/releases/tag/v0.1.10
+[0.1.11]: https://github.com/felipedsvit/s3node/releases/tag/v0.1.11
 [0.1.9]: https://github.com/felipedsvit/s3node/releases/tag/v0.1.9
 [previous releases]: https://github.com/felipedsvit/s3node/releases

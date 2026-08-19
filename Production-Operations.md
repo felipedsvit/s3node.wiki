@@ -1,6 +1,6 @@
 # Production Operations
 
-s3node v0.1.10 is conditionally suitable for controlled single-node workloads.
+s3node v0.1.11 is conditionally suitable for controlled single-node workloads.
 It is not a replicated or highly available object store. Use this runbook with
 the [documented limits](Limits) before placing persistent data on it.
 

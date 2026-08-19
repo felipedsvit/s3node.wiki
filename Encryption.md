@@ -66,7 +66,7 @@ SSE-S3 responses include:
 
 ## Authenticated-content roadmap
 
-Version 0.1.10 does not change the on-disk cipher format. Existing encrypted
+Version 0.1.11 does not change the on-disk cipher format. Existing encrypted
 objects remain AES-256-CTR objects and require a trusted backend or independent
 client-side validation. The proposed successor uses authenticated fixed-size
 chunks so a Range read verifies every covering chunk before returning plaintext.
