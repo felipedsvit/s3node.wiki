@@ -4,6 +4,16 @@ All notable changes to s3node are documented here. The project follows semantic 
 
 ## Unreleased
 
+### 0.1.10 maintenance hardening (2026-08-19)
+
+- Enforce literal SigV4 payload hashes on buffered XML/JSON operations, credential region/date scopes on header and POST-policy authentication, strict signed trailers, and exact numeric syntax.
+- Reject malformed bucket policies instead of treating omitted principals or resources as wildcards; preserve correct `NotPrincipal` behavior.
+- Fix zero-sized and exact-boundary listing pages, multipart upload markers, empty suffix ranges, and delete notifications for absent keys.
+- Keep superseded blobs briefly readable for requests that already resolved metadata, and prevent garbage collection from reclaiming them during that window.
+- Reject backup inputs or manifest entries that resolve through symbolic links, protect console mutations against cross-site requests, and make console usage totals exhaustive.
+- Repair Dependabot's npm ecosystem configuration and make Snyk CI use non-interactive token authentication with conditional SARIF upload.
+- Add regression coverage across authentication, policy, storage, multipart, backup, console, and startup cleanup.
+
 ## 0.1.10 - 2026-08-16
 
 ### Backup and recovery

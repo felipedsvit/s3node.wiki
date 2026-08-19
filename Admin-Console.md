@@ -18,6 +18,7 @@ Open `http://127.0.0.1:9001` in your browser. Authenticate with any s3node crede
 - Binds `--host` (loopback `127.0.0.1` by default)
 - Speaks plain HTTP — **put it behind TLS before exposing it off the machine**
 - CSP: `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; form-action 'none'`
+- State-changing requests require `x-s3node-csrf: 1` and reject cross-site browser origins
 
 ## Web UI features
 
@@ -32,6 +33,8 @@ Open `http://127.0.0.1:9001` in your browser. Authenticate with any s3node crede
 ## JSON API
 
 All endpoints except `/-/health` and `/metrics` require HTTP Basic authentication with an s3node credential.
+Clients calling `POST`, `PUT`, or `DELETE` endpoints directly must also send
+`x-s3node-csrf: 1`; the bundled UI adds it automatically.
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
@@ -39,7 +42,7 @@ All endpoints except `/-/health` and `/metrics` require HTTP Basic authenticatio
 | GET | `/metrics` | No | Prometheus metrics |
 | GET | `/` or `/index.html` | Basic | Web UI page |
 | GET | `/favicon.svg` | Basic | Inline SVG favicon |
-| GET | `/api/info` | Basic | Server summary |
+| GET | `/api/info` | Basic | Exhaustive server summary (not capped by listing pagination) |
 | GET | `/api/buckets` | Basic | List all buckets |
 | POST | `/api/bucket?name=` | Basic | Create a bucket |
 | DELETE | `/api/bucket?name=` | Basic | Delete a bucket |

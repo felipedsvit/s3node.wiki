@@ -9,6 +9,7 @@
                            xx = blobId[0..2], yy = blobId[2..4]
     <xx>/<yy>/.<id>.tmp-*  Co-located staging files for atomic rename
   tmp/                   Reserved for compatibility
+  retired/               Grace markers for superseded blobs awaiting removal
   metadata.sqlite        SQLite database (WAL mode)
   master.key             SSE-S3 master key (base64, 32 bytes, mode 0600)
 ```
@@ -104,6 +105,10 @@ SQLite snapshot, copies the exact referenced blob set plus `master.key`, and
 writes a SHA-256 manifest. See [Production Operations](Production-Operations)
 for the complete backup and restore drill.
 
+Backup creation, verification, and restore reject symbolic-link entries and
+paths that resolve outside their source tree. Keep the backup tree immutable
+while it is being verified or restored.
+
 ## Design decisions
 
 ### Blob names are decoupled from object keys
@@ -124,6 +129,12 @@ The write path is ordered so a crash can only leave an orphan blob, never metada
 4. `rename` to final location in `data/<xx>/<yy>/`
 5. `fsync` the parent directory
 6. Commit the metadata row and clear the pending reservation in one SQLite transaction
+
+When an object is overwritten or deleted, its old blob enters a 30-second
+retirement grace period. This closes the metadata-to-file-open race for reads
+that already resolved the old record. Open file descriptors remain valid after
+physical unlink, and garbage collection honors the same on-disk grace marker
+across cluster workers.
 
 ### SQLite WAL mode
 

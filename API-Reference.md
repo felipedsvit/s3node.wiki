@@ -66,6 +66,11 @@
 | AbortMultipartUpload | DELETE /{bucket}/{key}?uploadId= | Abort multipart upload |
 | ListParts | GET /{bucket}/{key}?uploadId= | List uploaded parts |
 
+`ListMultipartUploads` consumes both `key-marker` and `upload-id-marker` and
+returns matching next markers. Listing operations accept a maximum page size
+of zero as an empty, non-truncated page, while still validating the target
+bucket or upload. Exact-size pages are reported as non-truncated.
+
 ## POST (Browser uploads)
 
 The full POST object upload with signed policy documents is supported:

@@ -10,6 +10,10 @@ Standard `Authorization: AWS4-HMAC-SHA256 Credential=.../.../.../s3/aws4_request
 
 The `host` header is always required in the signed headers.
 
+Credential scopes must use the server's configured region, the `s3` service,
+and the same calendar date as `x-amz-date`. Invalid calendar dates and numeric
+fields with trailing characters are rejected before signature comparison.
+
 ### Presigned URLs
 
 Query-string authentication with `X-Amz-Signature`, `X-Amz-Expires`, and `X-Amz-Credential`.
@@ -27,6 +31,10 @@ All four AWS payload modes are supported:
 | Signed chunked | `STREAMING-AWS4-HMAC-SHA256-PAYLOAD` | Per-chunk signature verification |
 | Signed chunked + trailers | `STREAMING-AWS4-HMAC-SHA256-PAYLOAD-TRAILER` | Signed chunks + signed trailers (e.g. checksums) |
 
+Literal SHA-256 mode is enforced for both streaming object writes and buffered
+configuration/tagging/retention bodies. A valid request signature cannot be
+reused with a different body carrying the same `Content-Length`.
+
 ## Chunked encoding
 
 The `aws-chunked` framing wraps request bodies with per-chunk signatures. s3node's ChunkedDecoder strips the framing and validates the signature chain.
@@ -37,6 +45,7 @@ The AWS CLI and SDK use chunked encoding by default. Without proper decoding, th
 - Max line length: 8192 bytes
 - Per-chunk verification via `AWS4-HMAC-SHA256-PAYLOAD` string-to-sign
 - Trailer verification via `AWS4-HMAC-SHA256-TRAILER`
+- Signed-trailer mode requires the trailer signature and every declared checksum trailer
 - Decoded length verified against `x-amz-decoded-content-length`
 
 ## Credentials
@@ -57,6 +66,9 @@ Requests without an `Authorization` header or `X-Amz-Signature` query parameter 
 Signed policy documents for browser-based form uploads:
 
 `POST /{bucket}` with a multipart/form-data body containing a UTF-8-encoded and base64-encoded policy JSON document, signed with the secret key.
+
+The credential region and scope date receive the same validation as
+Authorization-header requests.
 
 Supported conditions:
 - `eq` — exact match
